@@ -20,7 +20,7 @@ const registerUser = async (req, res) => {
   }
 
   // Case-insensitive lookup so existing mixed-case emails cannot be duplicated.
-  const userExists = await User.findOne({ email }).collate({ locale: 'en', strength: 2 });
+  const userExists = await User.findOne({ email }).collation({ locale: 'en', strength: 2 });
 
   if (userExists) {
     return res.status(400).json({ message: 'User already exists' });
@@ -60,7 +60,7 @@ const loginUser = async (req, res) => {
 
   // Password is excluded by default, so request it explicitly for comparison only.
   const user = await User.findOne({ email })
-    .collate({ locale: 'en', strength: 2 })
+    .collation({ locale: 'en', strength: 2 })
     .select('+password');
 
   if (user && (await bcrypt.compare(password, user.password))) {
