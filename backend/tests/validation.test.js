@@ -371,6 +371,8 @@ test('chat schemas bound message length and conversation ids', () => {
     chatStreamSchema.safeParse({ message: 'Hi', threadId: 'user:thread-1' }).success,
     true
   );
+  assert.equal(chatStreamSchema.safeParse({ message: 'Hi', threadId: null }).success, true);
+  assert.equal(chatStreamSchema.safeParse({ message: 'Hi' }).success, true);
   assert.equal(chatStreamSchema.safeParse({ message: 'Hi', threadId: 'x'.repeat(201) }).success, false);
   assert.equal(chatStreamSchema.safeParse({ message: 'Hi', threadId: 5 }).success, false);
 

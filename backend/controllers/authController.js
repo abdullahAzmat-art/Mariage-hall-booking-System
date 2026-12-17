@@ -1,6 +1,7 @@
 const jwt = require('jsonwebtoken');
 const bcrypt = require('bcryptjs');
 const User = require('../models/userModel');
+const { failedLoginLimiter } = require('../middleware/rateLimiter');
 
 // Generate JWT
 const generateToken = (id) => {
@@ -64,6 +65,7 @@ const loginUser = async (req, res) => {
     .select('+password');
 
   if (user && (await bcrypt.compare(password, user.password))) {
+    failedLoginLimiter.reset(email);
     res.json({
       _id: user.id,
       name: user.name,
@@ -72,6 +74,7 @@ const loginUser = async (req, res) => {
       token: generateToken(user._id),
     });
   } else {
+    failedLoginLimiter.recordFailure(email);
     res.status(400).json({ message: 'Invalid credentials' });
   }
 };

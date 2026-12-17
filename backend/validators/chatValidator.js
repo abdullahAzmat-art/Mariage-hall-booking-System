@@ -13,11 +13,12 @@ const chatMessageSchema = z.object({
 
 const chatStreamSchema = z.object({
   message: messageSchema,
+  // The client sends threadId: null when starting a new conversation.
   threadId: z
     .string({ error: stringError('threadId') })
     .trim()
     .max(200, 'threadId is too long')
-    .optional(),
+    .nullish(),
 });
 
 const chatHistoryParamsSchema = z.object({
