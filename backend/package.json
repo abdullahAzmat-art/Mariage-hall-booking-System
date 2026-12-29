@@ -23,11 +23,12 @@
     "axios": "^1.13.2",
     "bcryptjs": "^3.0.3",
     "cloudinary": "^1.41.3",
+    "connect-mongo": "^5.1.0",
     "cors": "^2.8.5",
     "dotenv": "^17.2.3",
     "express": "^5.1.0",
+    "express-session": "^1.18.2",
     "form-data": "^4.0.5",
-    "jsonwebtoken": "^9.0.2",
     "mammoth": "^1.12.2",
     "mongoose": "^8.20.0",
     "multer": "^2.0.2",
@@ -38,5 +39,8 @@
     "pdfjs-dist": "^6.3.289",
     "socket.io": "^4.8.3",
     "zod": "^4.5.4"
+  },
+  "devDependencies": {
+    "socket.io-client": "^4.8.3"
   }
 }

@@ -29,7 +29,7 @@ router.post(
   chatStreamWithAI
 );
 
-// Identity is taken from the JWT; the client only supplies the other participant.
+// Identity is taken from the server session; the client only supplies the other participant.
 router.get(
   '/messages/:otherUserId',
   protect,

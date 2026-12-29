@@ -1,13 +1,13 @@
+import authService from '../services/authService';
 import api from '../api/axios';
 
 const userService = {
     applyForManager: async (applicationData) => {
         const response = await api.post('/users/apply-manager', applicationData);
         // Update local user data if successful
-        const user = JSON.parse(sessionStorage.getItem('user'));
+        const user = authService.getCurrentUser();
         if (user) {
             user.managerApplication = response.data.managerApplication;
-            sessionStorage.setItem('user', JSON.stringify(user));
         }
         return response.data;
     },

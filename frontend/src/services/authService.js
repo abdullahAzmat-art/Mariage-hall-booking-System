@@ -1,41 +1,32 @@
 import api from '../api/axios';
 
-const authService = {
-    register: async (userData) => {
-        const response = await api.post('/auth/register', userData);
-        if (response.data.token) {
-            sessionStorage.setItem('token', response.data.token);
-            sessionStorage.setItem('user', JSON.stringify(response.data));
-        }
-        return response.data;
-    },
+let user = null;
 
-    login: async (userData) => {
-        const response = await api.post('/auth/login', userData);
-        if (response.data.token) {
-            sessionStorage.setItem('token', response.data.token);
-            sessionStorage.setItem('user', JSON.stringify(response.data));
-        }
-        return response.data;
-    },
+async function authenticate(path, data) {
+    const response = await api.post(path, data);
+    user = response.data;
+    return user;
+}
 
-    logout: () => {
-        sessionStorage.removeItem('token');
-        sessionStorage.removeItem('user');
-    },
-
-    getCurrentUser: () => {
-        return JSON.parse(sessionStorage.getItem('user'));
-    },
-
-    authHeader: () => {
-        const token = sessionStorage.getItem('token');
-        if (token) {
-            return { Authorization: 'Bearer ' + token };
-        } else {
-            return {};
-        }
+api.interceptors.response.use(response => response, error => {
+    if (error.response?.status === 401 && user) {
+        user = null;
+        window.location.reload();
     }
-};
+    return Promise.reject(error);
+});
 
-export default authService;
+export default {
+    register: data => authenticate('/auth/register', data),
+    login: data => authenticate('/auth/login', data),
+    async restore() {
+        const response = await api.get('/auth/me', { timeout: 10000 });
+        user = response.data;
+    },
+    async logout() {
+        await api.post('/auth/logout');
+        user = null;
+        sessionStorage.removeItem('chatWith');
+    },
+    getCurrentUser: () => user,
+};

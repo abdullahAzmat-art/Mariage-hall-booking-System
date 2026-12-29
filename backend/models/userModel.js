@@ -39,6 +39,7 @@ const userSchema = mongoose.Schema({
     type: Number,
     default: 0,
   },
+  sessionVersion: { type: Number, default: 0, select: false },
   accountSuspended: {
     type: Boolean,
     default: false,

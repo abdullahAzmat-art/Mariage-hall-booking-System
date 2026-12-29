@@ -2,24 +2,22 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { FiSend, FiMoreVertical } from 'react-icons/fi';
 import { io } from "socket.io-client";
 
-const API_BASE = import.meta.env.VITE_API_URL || 'http://localhost:5000/api';
-const API_ORIGIN = API_BASE.replace(/\/api\/?$/, '');
-const authHeaders = () => ({
-  Authorization: `Bearer ${sessionStorage.getItem('token')}`,
-});
-
-
-
+import authService from '../services/authService';
+import { API_BASE } from '../api/axios';
+const API_ORIGIN = new URL(API_BASE, window.location.origin).origin;
 const Message = () => {
   const socket = useMemo(
     () => io(API_ORIGIN, {
       transports: ["websocket"],
-      auth: { token: sessionStorage.getItem('token') },
+      withCredentials: true, autoConnect: false,
     }),
     []
   );
 
-  useEffect(() => () => socket.disconnect(), [socket]);
+  useEffect(() => {
+    socket.connect();
+    return () => socket.disconnect();
+  }, [socket]);
 
   const [chats, setChats] = useState(() => {
     const savedManagerId = sessionStorage.getItem("chatWith");
@@ -40,11 +38,11 @@ const Message = () => {
   const [messageInput, setMessageInput] = useState('');
 
   // State for messages (Map of chatID -> array of messages)
+  const [sending, setSending] = useState(false);
+  const [sendError, setSendError] = useState('');
   const [conversations, setConversations] = useState({});
 
-  const userid = sessionStorage.getItem("user")
-
-  const user = userid ? JSON.parse(userid)._id : null;
+  const user = authService.getCurrentUser()?._id;
 
   const managerid = sessionStorage.getItem("chatWith");
 
@@ -57,36 +55,24 @@ const Message = () => {
 
   const handleSendMessage = (e) => {
     e.preventDefault();
-    if (!messageInput.trim()) return;
-
-    let targetId = activeChat;
-
-    // Optimistic Update
-    const newMessage = {
-      id: Date.now(),
-      sender: 'me',
-      text: messageInput,
-      time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-    };
-
-    setConversations(prev => ({
-      ...prev,
-      [activeChat]: [...(prev[activeChat] || []), newMessage]
-    }));
-
-    // Update last message in chat list
-    setChats(prev => prev.map(chat =>
-      chat.id === activeChat
-        ? { ...chat, lastMessage: messageInput, time: 'Just now' }
-        : chat
-    ));
-
-    socket.emit("send-message", {
-      toUserId: targetId,
+    if (!messageInput.trim() || sending) return;
+    if (!socket.connected) {
+      setSendError('Chat disconnected. Please reconnect and retry.');
+      return;
+    }
+    setSending(true);
+    setSendError('');
+    socket.timeout(10000).emit("send-message", {
+      toUserId: activeChat,
       message: messageInput
+    }, (error, result) => {
+      setSending(false);
+      if (error || !result?.sent) {
+        setSendError(result?.error || 'Delivery unconfirmed. Check the conversation before retrying.');
+        return;
+      }
+      setMessageInput('');
     });
-
-    setMessageInput('');
   };
   // console.log(messages)
 
@@ -126,7 +112,7 @@ const Message = () => {
   // Fetch user details helper
   const fetchUserDetails = async (userId) => {
     try {
-      const response = await fetch(`${API_BASE}/user/${userId}`);
+      const response = await fetch(`${API_BASE}/user/${userId}`, { credentials: 'include' });
       if (response.ok) {
         return await response.json();
       }
@@ -156,7 +142,7 @@ const Message = () => {
     const fetchConversations = async () => {
       try {
         const response = await fetch(`${API_BASE}/chat/conversations`, {
-          headers: authHeaders(),
+          credentials: 'include',
         });
         if (response.ok) {
           const data = await response.json();
@@ -181,7 +167,7 @@ const Message = () => {
     const fetchChatHistory = async () => {
       try {
         const response = await fetch(`${API_BASE}/chat/messages/${activeChat}`, {
-          headers: authHeaders(),
+          credentials: 'include',
         });
         if (response.ok) {
           const dbMessages = await response.json();
@@ -211,12 +197,12 @@ const Message = () => {
     const handleReceiveMessage = async (data) => {
       console.log("Received:", data);
       const isFromMe = data.fromUserId === user;
-      if (isFromMe) return;
 
-      const partnerId = data.fromUserId;
+
+      const partnerId = isFromMe ? data.toUserId : data.fromUserId;
       const newMessage = {
         id: Date.now(),
-        sender: "them",
+        sender: isFromMe ? "me" : "them",
         text: data.message,
         time: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
       };
@@ -236,7 +222,7 @@ const Message = () => {
             ...updated[existingIdx],
             lastMessage: data.message,
             time: newMessage.time,
-            unread: activeChat === partnerId ? 0 : (updated[existingIdx].unread || 0) + 1
+            unread: isFromMe || activeChat === partnerId ? 0 : (updated[existingIdx].unread || 0) + 1
           };
           return updated;
         } else {
@@ -249,7 +235,7 @@ const Message = () => {
               name: name,
               lastMessage: data.message,
               time: newMessage.time,
-              unread: activeChat === partnerId ? 0 : 1,
+              unread: isFromMe || activeChat === partnerId ? 0 : 1,
               avatar: `https://ui-avatars.com/api/?name=${name}&background=random`
             };
             setChats(p => p.some(c => c.id === partnerId) ? p : [newChat, ...p]);
@@ -285,7 +271,7 @@ const Message = () => {
           {chats.map((chat) => (
             <div
               key={chat.id}
-              onClick={() => setActiveChat(chat.id)}
+              onClick={() => { if (!sending) { setSendError(''); setActiveChat(chat.id); } }}
               className={`flex items-center p-4 cursor-pointer hover:bg-gray-50 transition-colors border-l-4 ${activeChat === chat.id ? 'border-gold bg-amber-50/30' : 'border-transparent'}`}
             >
               <div className="relative">
@@ -353,11 +339,13 @@ const Message = () => {
 
             {/* Input Area */}
             <div className="p-4 bg-white border-t border-gray-100">
+              {sendError && <p role="alert" className="mb-2 text-sm text-red-700">{sendError}</p>}
               <form onSubmit={handleSendMessage} className="flex items-center space-x-3 bg-gray-50 px-4 py-2 rounded-full border border-gray-200 focus-within:ring-2 focus-within:ring-gold/20 focus-within:border-gold/30 transition-all shadow-sm">
                 <input
                   type="text"
+                  disabled={sending} maxLength={2000}
                   value={messageInput}
-                  onChange={(e) => setMessageInput(e.target.value)}
+                  onChange={(e) => { setSendError(''); setMessageInput(e.target.value); }}
                   placeholder="Type your message..."
                   className="flex-1 bg-transparent border-none outline-none focus:ring-0 text-gray-700 placeholder-gray-400 text-sm"
                   style={{ boxShadow: 'none' }}
@@ -365,7 +353,7 @@ const Message = () => {
 
                 <button
                   type="submit"
-                  disabled={!messageInput.trim()}
+                  disabled={sending || !messageInput.trim()}
                   className={`p-2.5 rounded-full shadow-md transition-all duration-300 flex items-center justify-center ${messageInput.trim()
                     ? 'bg-gradient-to-r from-gold to-gold-dark text-white hover:shadow-lg hover:scale-105 active:scale-95'
                     : 'bg-gray-200 text-gray-400 cursor-not-allowed'

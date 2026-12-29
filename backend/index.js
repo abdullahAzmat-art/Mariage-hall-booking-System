@@ -2,15 +2,12 @@ const express = require('express');
 const path = require('path');
 const dotenv = require('dotenv');
 const cors = require('cors');
-const jwt = require('jsonwebtoken');
-const mongoose = require('mongoose');
+const configureSessions = require('./config/session');
 const connectDB = require('./config/db');
 const { Server } = require('socket.io');
-const userModel = require('./models/userModel');
 const Booking = require('./models/bookingModel');
 const { expireStaleBookings } = require('./services/availabilityService');
 const { createServer } = require('http');
-const messageModel = require('./models/messageModel');
 const { notFoundHandler, globalErrorHandler } = require('./middleware/errorMiddleware');
 
 dotenv.config();
@@ -32,7 +29,10 @@ expiryTimer.unref();
 
 const app = express();
 
-app.use(cors());
+const { middleware, csrf, corsOptions, allowed, maxAge } = configureSessions(app);
+app.locals.sessionTTL = maxAge;
+app.use(cors(corsOptions));
+app.use('/api', csrf, middleware);
 app.use(express.json());
 app.use('/uploads', express.static(path.join(__dirname, 'uploads')));
 
@@ -56,83 +56,15 @@ const server = createServer(app);
 
 // ✅ Correct Socket.IO initialization
 const io = new Server(server, {
-    cors: { origin: '*' }
+    cors: corsOptions,
+    allowRequest: (req, done) => done(null, allowed.includes(req.headers.origin))
 });
 
-const MAX_SOCKET_MESSAGE_LENGTH = 2000;
 
-// Reject socket connections that do not present a valid JWT.
-io.use((socket, next) => {
-    const authHeader = socket.handshake.headers.authorization;
-    const headerToken = authHeader && authHeader.startsWith('Bearer ')
-        ? authHeader.split(' ')[1]
-        : null;
-    const token = socket.handshake.auth?.token || headerToken;
+require('./middleware/socketSession')(io, middleware);
+app.locals.disconnectSession = id => io.in('session:' + id).disconnectSockets(true);
 
-    if (!token) {
-        return next(new Error('Not authorized'));
-    }
-
-    try {
-        const decoded = jwt.verify(token, process.env.JWT_SECRET);
-        socket.userId = decoded.id;
-        return next();
-    } catch (error) {
-        return next(new Error('Not authorized'));
-    }
-});
-
-io.on('connection', (socket) => {
-    console.log('User connected:', socket.id);
-
-    // ✅ Users always join a room derived from their JWT identity
-    socket.join(socket.userId);
-
-    // ✅ Handle chat message
-    socket.on('send-message', async (data) => {
-        try {
-            const { toUserId, message } = data || {};
-            const fromUserId = socket.userId;
-
-            if (typeof message !== 'string') return;
-            const text = message.trim();
-            if (!text || text.length > MAX_SOCKET_MESSAGE_LENGTH) return;
-            if (!mongoose.isValidObjectId(toUserId) || toUserId === fromUserId) return;
-
-            const findUser = await userModel.findById(toUserId).select('_id');
-
-            if (!findUser) return;
-
-            // ✅ Save message to database
-            const newMessage = await messageModel.create({
-                fromUserId,
-                toUserId,
-                message: text,
-                timestamp: new Date()
-            });
-
-            const messageData = {
-                fromUserId,
-                toUserId,
-                message: text,
-                timestamp: newMessage.timestamp
-            };
-
-            // ✅ Send to receiver
-            io.to(toUserId).emit('receive-message', messageData);
-
-            // ✅ Send back to sender
-            io.to(fromUserId).emit('receive-message', messageData);
-        } catch (error) {
-            console.error('Socket message error:', error.message);
-        }
-    });
-
-    // ✅ Correct disconnect event
-    socket.on('disconnect', () => {
-        console.log('User disconnected:', socket.id);
-    });
-});
+require('./controllers/socketController')(io);
 
 const PORT = process.env.PORT || 5000;
 

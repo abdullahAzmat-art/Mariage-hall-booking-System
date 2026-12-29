@@ -19,8 +19,13 @@ const Dashboard = () => {
         }
     }, [navigate]);
 
-    const handleLogout = () => {
-        authService.logout();
+    const handleLogout = async () => {
+        try {
+            await authService.logout();
+        } catch {
+            window.alert('Logout failed. Please try again.');
+            return;
+        }
         navigate('/login');
     };
 

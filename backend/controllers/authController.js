@@ -1,14 +1,40 @@
-const jwt = require('jsonwebtoken');
 const bcrypt = require('bcryptjs');
 const User = require('../models/userModel');
 const { failedLoginLimiter } = require('../middleware/rateLimiter');
 
-// Generate JWT
-const generateToken = (id) => {
-  return jwt.sign({ id }, process.env.JWT_SECRET, {
-    expiresIn: '30d',
+function profile({ _id, name, email, role, managerApplication }) {
+  return { _id, name, email, role, managerApplication };
+}
+
+async function signIn(req, res, user, status) {
+  const previous = req.sessionID;
+  await new Promise((resolve, reject) => {
+    req.session.regenerate(error => error ? reject(error) : resolve());
   });
-};
+  req.app.locals.disconnectSession(previous);
+  req.session.userId = String(user._id);
+  req.session.version = user.sessionVersion;
+  req.session.expiresAt = Date.now() + req.app.locals.sessionTTL;
+  await new Promise((resolve, reject) => {
+    req.session.save(error => error ? reject(error) : resolve());
+  });
+  return res.status(status).json(profile(user));
+}
+
+function logout(req, res, next) {
+  const id = req.sessionID;
+  req.session.destroy(error => {
+    if (error) return next(error);
+    req.app.locals.disconnectSession(id);
+    req.app.locals.clearSession(res);
+    res.sendStatus(204);
+  });
+}
+
+async function revokeAll(req, res, next) {
+  await User.updateOne({ _id: req.user._id }, { $inc: { sessionVersion: 1 } });
+  logout(req, res, next);
+}
 
 // @desc    Register new user
 // @route   POST /api/auth/register
@@ -41,13 +67,7 @@ const registerUser = async (req, res) => {
   });
 
   if (user) {
-    res.status(201).json({
-      _id: user.id,
-      name: user.name,
-      email: user.email,
-      role: user.role,
-      token: generateToken(user._id),
-    });
+    return signIn(req, res, user, 201);
   } else {
     res.status(400).json({ message: 'Invalid user data' });
   }
@@ -62,17 +82,12 @@ const loginUser = async (req, res) => {
   // Password is excluded by default, so request it explicitly for comparison only.
   const user = await User.findOne({ email })
     .collation({ locale: 'en', strength: 2 })
-    .select('+password');
+    .select('+password +sessionVersion');
 
   if (user && (await bcrypt.compare(password, user.password))) {
+    if (user.accountSuspended) return res.status(403).json({ message: 'Account suspended' });
     failedLoginLimiter.reset(email);
-    res.json({
-      _id: user.id,
-      name: user.name,
-      email: user.email,
-      role: user.role,
-      token: generateToken(user._id),
-    });
+    return signIn(req, res, user, 200);
   } else {
     failedLoginLimiter.recordFailure(email);
     res.status(400).json({ message: 'Invalid credentials' });
@@ -80,6 +95,7 @@ const loginUser = async (req, res) => {
 };
 
 module.exports = {
+  logout, revokeAll, currentUser: (req, res) => res.json(profile(req.user)),
   registerUser,
   loginUser,
 };

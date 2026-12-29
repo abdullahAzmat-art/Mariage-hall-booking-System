@@ -36,7 +36,7 @@ export const VenuoraStateAnnotation = Annotation.Root({
   }),
 
   /**
-   * Authenticated user id supplied by the API layer (from the JWT).
+   * Authenticated user id supplied by the API layer (from the server session).
    * Booking nodes must use this instead of any client-supplied id.
    * @type {string|null}
    */

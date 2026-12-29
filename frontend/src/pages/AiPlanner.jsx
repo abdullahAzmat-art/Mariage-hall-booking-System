@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { Link } from 'react-router-dom';
-import axios from 'axios';
+import { API_BASE } from '../api/axios';
 import {
     FaPaperPlane,
     FaMagic,
@@ -77,13 +77,13 @@ const InlineBookingForm = ({ bookingForm, threadId, onBookingConfirmed }) => {
             // ✅ Instead of calling bookingService directly, we RESUME the LangGraph
             // with the form data as a JSON string. The graph will then:
             //   bookingRequirementsNode (receives data) → createBookingNode (saves to DB)
-            // Customer identity is derived from the JWT on the server.
-            const API_BASE = import.meta.env.VITE_API_URL || 'http://localhost:5000/api';
+            // Customer identity is derived from the server session on the server.
             const response = await fetch(`${API_BASE}/chat/stream`, {
                 method: 'POST',
+                credentials: 'include',
                 headers: {
                     'Content-Type': 'application/json',
-                    Authorization: `Bearer ${sessionStorage.getItem('token')}`,
+                    'X-CSRF': '1',
                 },
                 // Send the form data as the "message" so the graph resumes with it
                 body: JSON.stringify({ message: JSON.stringify(formData), threadId }),
@@ -304,13 +304,13 @@ const AiPlanner = () => {
         setMessages((prev) => [...prev, { sender: 'bot', text: '', time: formatTime(), streaming: true }]);
 
         try {
-            const API_BASE = import.meta.env.VITE_API_URL || 'http://localhost:5000/api';
 
             const response = await fetch(`${API_BASE}/chat/stream`, {
                 method: 'POST',
+                credentials: 'include',
                 headers: {
                     'Content-Type': 'application/json',
-                    Authorization: `Bearer ${sessionStorage.getItem('token')}`,
+                    'X-CSRF': '1',
                 },
                 // Always pass threadId so backend can resume interrupted state
                 body: JSON.stringify({ message: trimmed, threadId }),

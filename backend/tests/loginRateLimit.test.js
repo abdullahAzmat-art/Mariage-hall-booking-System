@@ -2,9 +2,6 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const bcrypt = require('bcryptjs');
 
-// The controller signs a token on success; tests do not load the .env file.
-process.env.JWT_SECRET = process.env.JWT_SECRET || 'test-secret-for-login-rate-limit';
-
 const {
   createFailedLoginLimiter,
   loginIpRateLimiter,
@@ -184,9 +181,13 @@ test('loginUser records a failed attempt and resets on success', async () => {
 
     // Successful login resets the counter.
     const okRes = makeRes();
-    await loginUser({ body: { email: 'user@example.com', password } }, okRes);
+    const session = { regenerate: cb => cb(), save: cb => cb() };
+    await loginUser({
+      session, app: { locals: { sessionTTL: 60000, disconnectSession() {} } },
+      body: { email: 'user@example.com', password }
+    }, okRes);
     assert.equal(okRes.statusCode, 200);
-    assert.ok(okRes.payload.token);
+    assert.equal(session.userId, user._id);
     assert.equal(failedLoginLimiter.check('user@example.com'), null);
   } finally {
     User.findOne = originalFindOne;

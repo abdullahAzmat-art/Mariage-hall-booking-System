@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
-import axios from 'axios';
+import axios from '../api/axios';
+import authService from '../services/authService';
 
 const SUGGESTIONS = [
     'How do I book a hall?',
@@ -8,7 +9,6 @@ const SUGGESTIONS = [
     'Cancellation policy?',
 ];
 
-const API_BASE = import.meta.env.VITE_API_URL || 'http://localhost:5000/api';
 
 const formatTime = (date = new Date()) =>
     date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
@@ -43,8 +43,7 @@ const ChatWindow = ({ onClose }) => {
         const trimmed = text.trim();
         if (!trimmed) return;
 
-        const token = sessionStorage.getItem('token');
-        if (!token) {
+        if (!authService.getCurrentUser()) {
             setInput('');
             setMessages((prev) => [
                 ...prev,
@@ -61,9 +60,8 @@ const ChatWindow = ({ onClose }) => {
 
         try {
             const res = await axios.post(
-                `${API_BASE}/chat`,
-                { message: trimmed },
-                { headers: { Authorization: `Bearer ${token}` } }
+                '/chat',
+                { message: trimmed }
             );
             const replyText = res.data.reply || "I'm here to help with your booking!";
             setTimeout(() => {

@@ -1,6 +1,6 @@
 const express = require('express');
 const router = express.Router();
-const { registerUser, loginUser } = require('../controllers/authController');
+const { registerUser, loginUser, logout, revokeAll, currentUser } = require('../controllers/authController');
 const { getUsers, updateUserRole, applyForManager, getManagerApplications, updateManagerApplicationStatus, deleteUser, findUserThroughHall, getUserById } = require('../controllers/userController');
 const { protect, authorize } = require('../middleware/authMiddleware');
 const { loginIpRateLimiter, loginAccountLimiter } = require('../middleware/rateLimiter');
@@ -10,6 +10,10 @@ const { registerSchema, loginSchema } = require('../validators/authValidator');
 
 router.post('/auth/register', validate({ body: registerSchema }), registerUser);
 router.post('/auth/login', loginIpRateLimiter, validate({ body: loginSchema }), loginAccountLimiter, loginUser);
+
+router.get('/auth/me', protect, currentUser);
+router.post('/auth/logout', logout);
+router.post('/auth/revoke-all', protect, revokeAll);
 
 router.get('/users', protect, authorize('admin'), getUsers);
 router.get('/user/:id', getUserById);

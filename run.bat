@@ -1,4 +1,5 @@
 @echo off
+if /i "%~1"=="moderation" goto moderation
 title Venuora - Marriage Hall Booking System Launcher
 color 0B
 
@@ -11,6 +12,8 @@ echo.
 
 :: Get the directory where run.bat is located
 set ROOT_DIR=%~dp0
+
+start "Venuora Moderation" /D "%ROOT_DIR%" cmd /k "run.bat moderation"
 
 :: Launch Backend in a new CMD window
 echo [1/2] Launching Backend Server...
@@ -32,3 +35,20 @@ echo ===================================================
 echo.
 echo You can keep this window open or close it anytime.
 pause
+
+exit /b
+
+:moderation
+title Venuora Moderation
+cd /d "%~dp0"
+echo Moderation API: http://127.0.0.1:8000/docs
+powershell -NoProfile -Command "try { $health = Invoke-RestMethod http://127.0.0.1:8000/health -TimeoutSec 4; if ($health.status -eq 'ok' -and $health.labels -contains 'SAFE' -and $health.labels -contains 'CONTACT_SHARING' -and $health.labels -contains 'BYPASS_ATTEMPT') { exit 0 } } catch {} ; if (Get-NetTCPConnection -LocalPort 8000 -State Listen -ErrorAction SilentlyContinue) { exit 2 }; exit 1"
+if errorlevel 2 (
+    echo Port 8000 is busy and moderation did not pass its health check. Check the existing server.
+) else if errorlevel 1 (
+    .venv\Scripts\python.exe -m uvicorn moderation.main:app --port 8000
+) else (
+    echo Venuora moderation is already running on port 8000.
+)
+
+

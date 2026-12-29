@@ -1,3 +1,4 @@
+import authService from '../services/authService';
 import React, { useState, useEffect } from 'react';
 import { toast } from 'react-hot-toast';
 import { 
@@ -163,7 +164,7 @@ const ManagerDashboard = () => {
                 formData.append('amenities', amenity);
             });
 
-            const user = JSON.parse(sessionStorage.getItem('user'));
+            const user = authService.getCurrentUser();
             if (user && user._id) {
                 formData.append('manager', user._id);
             }
