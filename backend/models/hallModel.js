@@ -1,6 +1,7 @@
 const mongoose = require('mongoose');
 
 const hallSchema = mongoose.Schema({
+  reviewStatus: { type: String, enum: ['pending', 'approved', 'rejected'], default: 'pending' },
   name: {
     type: String,
     required: [true, 'Please add a name'],

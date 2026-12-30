@@ -30,6 +30,9 @@ router
     createHall
   );
 
+router.patch('/:id/review', protect, authorize('admin'), validate({ params: idParams }),
+  require('../controllers/hallController').reviewHall);
+
 router.get('/manager', protect, authorize('manager'), getManagerHalls);
 
 router.put(

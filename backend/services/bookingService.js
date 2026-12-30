@@ -161,7 +161,7 @@ const createBookingForUser = async ({ customerId, payload }) => {
   });
 
   try {
-    return await Booking.create({
+    const created = await Booking.create({
       customerId,
       hallId: hall._id,
       eventDate: dateKeyToUtcDate(request.eventDateKey),
@@ -186,6 +186,11 @@ const createBookingForUser = async ({ customerId, payload }) => {
       paymentExpiresAt: paymentDeadline(),
       paymentMethod: 'cash',
     });
+    if (hall.manager) {
+      await require('./notificationService').notify(hall.manager, customerId, 'booking', created._id,
+        'New booking', `New booking for ${hall.name}.`);
+    }
+    return created;
   } catch (error) {
     // The unique (hallId, eventDate, timeSlot) index is the final guard for
     // two customers submitting the same slot at the same moment.

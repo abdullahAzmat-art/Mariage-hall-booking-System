@@ -99,11 +99,10 @@ test('overdue commissions are marked, never deleted', async () => {
 
   await withStubs(
     {
-      findOneAndUpdate: async () => null,
       findOne: async () => null,
-      updateMany: async (filter, update) => {
+      findOneAndUpdate: async (filter, update) => {
         updateArgs = { filter, update };
-        return { modifiedCount: 2 };
+        return null;
       },
     },
     async () => {

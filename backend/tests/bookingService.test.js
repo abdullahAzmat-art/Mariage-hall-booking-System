@@ -36,7 +36,7 @@ const withStubs = async (stubs, run) => {
     hallFindById: Hall.findById,
     bookingFind: Booking.find,
     bookingCreate: Booking.create,
-    bookingUpdateMany: Booking.updateMany,
+    bookingUpdateMany: Booking.findOneAndUpdate,
     packageFindOne: Package.findOne,
   };
 
@@ -47,7 +47,7 @@ const withStubs = async (stubs, run) => {
     }),
   });
   Booking.create = async (doc) => ({ ...doc, _id: BOOKING_ID });
-  Booking.updateMany = async () => ({ modifiedCount: 0 });
+  Booking.findOneAndUpdate = async () => null;
   Package.findOne = async () => stubs.package || null;
 
   if (stubs.create) Booking.create = stubs.create;
@@ -58,7 +58,7 @@ const withStubs = async (stubs, run) => {
     Hall.findById = originals.hallFindById;
     Booking.find = originals.bookingFind;
     Booking.create = originals.bookingCreate;
-    Booking.updateMany = originals.bookingUpdateMany;
+    Booking.findOneAndUpdate = originals.bookingUpdateMany;
     Package.findOne = originals.packageFindOne;
   }
 };

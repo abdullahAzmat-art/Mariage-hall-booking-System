@@ -1,3 +1,4 @@
+const { bookingChange } = require('../services/notificationService');
 const Booking = require('../models/bookingModel');
 const Hall = require('../models/hallModel');
 const { createCommissionPayment } = require('./commissionController');
@@ -259,6 +260,7 @@ const updateBookingStatus = async (req, res) => {
       }
     }
 
+    await bookingChange(updatedBooking, req.user.id, `Booking status changed to ${updatedBooking.status}.`);
     res.status(200).json(updatedBooking);
   } catch (error) {
     sendError(res, error, 'Could not update booking status');
@@ -296,6 +298,7 @@ const deleteBooking = async (req, res) => {
     }
 
     const archived = await Booking.findByIdAndUpdate(req.params.id, update, { new: true });
+    if (update.status) await bookingChange(archived, req.user.id, 'Booking cancelled.');
 
     res.status(200).json({
       message: 'Booking archived. Booking and payment history has been preserved.',
@@ -332,6 +335,7 @@ const submitPaymentProof = async (req, res) => {
       booking.paymentStatus = 'expired';
       booking.expiredAt = new Date();
       await booking.save();
+      await bookingChange(booking, null, 'Booking expired.');
       throw new BookingError(
         'The payment window has expired. Please create a new booking.',
         400,
@@ -376,6 +380,7 @@ const submitPaymentProof = async (req, res) => {
     booking.verificationDate = undefined;
 
     const updatedBooking = await booking.save();
+    await bookingChange(updatedBooking, req.user.id, 'Payment proof submitted.', 'payment');
     res.status(200).json(updatedBooking);
   } catch (error) {
     if (error && error.code === 11000) {
@@ -440,6 +445,7 @@ const verifyPayment = async (req, res) => {
       );
     }
 
+    await bookingChange(updatedBooking, req.user.id, 'Payment verified and booking approved.', 'payment');
     res.status(200).json(updatedBooking);
   } catch (error) {
     sendError(res, error, 'Could not verify payment');
@@ -489,6 +495,7 @@ const rejectPayment = async (req, res) => {
       );
     }
 
+    await bookingChange(updatedBooking, req.user.id, 'Payment rejected. Please check your booking.', 'payment');
     res.status(200).json(updatedBooking);
   } catch (error) {
     sendError(res, error, 'Could not reject payment');
@@ -531,6 +538,7 @@ const addCustomFood = async (req, res) => {
     booking.prebookingPercentage = getPrebookingPercentage();
 
     const updatedBooking = await booking.save();
+    await bookingChange(updatedBooking, req.user.id, 'Customer requested a custom menu.');
     res.status(200).json(updatedBooking);
   } catch (error) {
     sendError(res, error, 'Could not update custom food');
@@ -585,6 +593,7 @@ const updateCustomFoodStatus = async (req, res) => {
     booking.prebookingPercentage = getPrebookingPercentage();
 
     const updatedBooking = await booking.save();
+    await bookingChange(updatedBooking, req.user.id, `Custom menu ${status}.`);
     res.status(200).json(updatedBooking);
   } catch (error) {
     sendError(res, error, 'Could not update custom food status');
@@ -611,6 +620,7 @@ const cancelBooking = async (req, res) => {
     applyCancellation(booking, { reason: req.body.reason });
 
     const updatedBooking = await booking.save();
+    await bookingChange(updatedBooking, req.user.id, 'Customer cancelled the booking.');
     res.status(200).json(updatedBooking);
   } catch (error) {
     sendError(res, error, 'Could not cancel booking');
@@ -663,6 +673,7 @@ const rejectBooking = async (req, res) => {
       );
     }
 
+    await bookingChange(updatedBooking, req.user.id, 'Booking rejected.');
     res.status(200).json(updatedBooking);
   } catch (error) {
     sendError(res, error, 'Could not reject booking');

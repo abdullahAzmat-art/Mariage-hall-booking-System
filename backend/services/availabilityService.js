@@ -76,15 +76,16 @@ const expireStaleBookings = async ({ hallId = null, eventDateKey = null } = {}) 
   if (hallId) query.hallId = hallId;
   if (eventDateKey) query.eventDateKey = eventDateKey;
 
-  const result = await Booking.updateMany(query, {
-    $set: {
-      status: 'expired',
-      paymentStatus: 'expired',
-      expiredAt: new Date(),
-    },
-  });
-
-  return result.modifiedCount || 0;
+  let count = 0;
+  // Only the worker that wins the conditional update sends the expiry alert.
+  while (true) {
+    const expired = await Booking.findOneAndUpdate(query, {
+      $set: { status: 'expired', paymentStatus: 'expired', expiredAt: new Date() },
+    }, { new: true });
+    if (!expired) return count;
+    count++;
+    await require('./notificationService').bookingChange(expired, null, 'Booking expired.');
+  }
 };
 
 const buildDateQuery = (hallId, eventDateKey) => ({

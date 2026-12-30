@@ -76,6 +76,23 @@ test('session lifecycle, role, suspension, CSRF and chat', { timeout: 15000 }, a
   });
   t.after(() => socket.disconnect());
   await Promise.race([once(socket, 'connect'), once(socket, 'connect_error').then(([e]) => { throw e; })]);
+  const notifications = require('../services/notificationService');
+  notifications.initialize(sockets);
+  const Notification = require('../models/notificationModel');
+  t.mock.method(Notification, 'create', data => new Notification(data));
+  const live = once(socket, 'notification');
+  await notifications.notify(user.id, null, 'booking', user._id, 'Booking', 'Approved');
+  const [alert] = await live;
+  assert.equal(alert.recipientId, user.id);
+  assert.equal(alert.message, 'Approved');
+
+  const originalFetch = global.fetch;
+  t.mock.method(global, 'fetch', async (target, options) => {
+    if (target instanceof URL && target.pathname === '/classify') {
+      return Response.json({ allowed: true, label: 'SAFE' });
+    }
+    return originalFetch(target, options);
+  });
   const received = once(socket, 'receive-message');
   const toUserId = String(new User()._id);
   socket.emit('send-message', { toUserId, message: 'hello', fromUserId: toUserId });

@@ -327,3 +327,17 @@ module.exports = {
   updateHallAvailability,
   deleteHall,
 };
+
+module.exports.reviewHall = async (req, res) => {
+  const status = req.body?.status;
+  if (!['approved', 'rejected'].includes(status)) return res.sendStatus(400);
+  const hall = await Hall.findOneAndUpdate(
+    { _id: req.params.id, reviewStatus: { $ne: status } },
+    { $set: { reviewStatus: status } }, { new: true }
+  );
+  if (!hall) return res.status(409).json({ message: 'Hall missing or already reviewed' });
+  await require('../services/notificationService').notify(
+    hall.manager, req.user.id, 'hall', hall._id, 'Hall review', `${hall.name} was ${status}.`
+  );
+  res.json(hall);
+};

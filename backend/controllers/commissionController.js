@@ -66,6 +66,10 @@ const uploadPaymentProof = async (req, res) => {
         payment.status = 'pending';
         payment.rejectionReason = null;
         await payment.save();
+        await require('../services/notificationService').notify(
+            payment.managerId, req.user.id, 'payment', payment._id,
+            'Commission payment', `Payment status changed to ${payment.status}.`
+        );
 
         res.json(payment);
     } catch (error) {
@@ -123,6 +127,10 @@ const verifyPayment = async (req, res) => {
         payment.verifiedBy = req.user._id;
         payment.rejectionReason = null;
         await payment.save();
+        await require('../services/notificationService').notify(
+            payment.managerId, req.user.id, 'payment', payment._id,
+            'Commission payment', `Payment status changed to ${payment.status}.`
+        );
 
         await Booking.findByIdAndUpdate(payment.bookingId, {
             commissionPaid: true,
@@ -155,6 +163,10 @@ const rejectPayment = async (req, res) => {
         payment.rejectionReason = reason.trim().slice(0, 500);
         payment.paymentProof = null; // Clear proof so manager can re-upload
         await payment.save();
+        await require('../services/notificationService').notify(
+            payment.managerId, req.user.id, 'payment', payment._id,
+            'Commission payment', `Payment status changed to ${payment.status}.`
+        );
 
         res.json(payment);
     } catch (error) {
@@ -166,13 +178,16 @@ const rejectPayment = async (req, res) => {
 // payment and booking history is never destroyed.
 const checkOverduePayments = async () => {
     try {
-        const result = await CommissionPayment.updateMany(
-            { status: 'pending', dueDate: { $lt: new Date() } },
-            { $set: { status: 'overdue' } }
-        );
-
-        if (result.modifiedCount > 0) {
-            console.log(`Marked ${result.modifiedCount} commission payment(s) as overdue`);
+        const filter = { status: 'pending', dueDate: { $lt: new Date() } };
+        while (true) {
+            const payment = await CommissionPayment.findOneAndUpdate(
+                filter, { $set: { status: 'overdue' } }, { new: true }
+            );
+            if (!payment) break;
+            await require('../services/notificationService').notify(
+                payment.managerId, null, 'payment', payment._id,
+                'Commission payment', 'Your commission payment is overdue.'
+            );
         }
     } catch (error) {
         console.error('Error checking overdue payments:', error);

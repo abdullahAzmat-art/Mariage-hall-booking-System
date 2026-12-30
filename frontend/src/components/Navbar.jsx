@@ -1,14 +1,14 @@
 import React, { useState, useEffect } from 'react';
-import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { FaBars, FaTimes, FaUserCircle, FaSignOutAlt } from 'react-icons/fa';
+import { Link, useLocation } from 'react-router-dom';
+import { FaBars, FaTimes, FaUserCircle } from 'react-icons/fa';
 import authService from '../services/authService';
+import NotificationBell from './NotificationBell';
 
 const Navbar = () => {
     const [isOpen, setIsOpen] = useState(false);
     const [scrolled, setScrolled] = useState(false);
     const [user, setUser] = useState(null);
     const location = useLocation();
-    const navigate = useNavigate();
 
     useEffect(() => {
         const handleScroll = () => {
@@ -23,17 +23,6 @@ const Navbar = () => {
         setUser(currentUser);
         setIsOpen(false);
     }, [location]);
-
-    const handleLogout = async () => {
-        try {
-            await authService.logout();
-        } catch {
-            window.alert('Logout failed. Please try again.');
-            return;
-        }
-        setUser(null);
-        navigate('/login');
-    };
 
     const handleNavLinkClick = (e, link) => {
         setIsOpen(false);
@@ -79,17 +68,15 @@ const Navbar = () => {
                     ))}
                 </div>
 
-                <div className="hidden md:flex items-center gap-4">
+                <div className="flex items-center gap-4">
+                    {user && <NotificationBell key={user._id} userId={user._id} />}
+                    <div className="hidden md:flex items-center gap-4">
                     {user ? (
                         <div className="flex items-center gap-3">
                             <Link to="/dashboard" className="text-sm font-medium text-navy hover:text-terracotta transition-colors flex items-center gap-2">
                                 <FaUserCircle className="text-lg text-terracotta" />
                                 Dashboard
                             </Link>
-                            <button onClick={handleLogout} className="text-sm font-medium text-gray-500 hover:text-red-500 transition-colors flex items-center gap-2 ml-4" title="Logout">
-                                <FaSignOutAlt />
-                                <span>Logout</span>
-                            </button>
                         </div>
                     ) : (
                         <div className="flex items-center gap-4">
@@ -102,6 +89,7 @@ const Navbar = () => {
                 <button className={`md:hidden text-2xl focus:outline-none transition-colors ${scrolled ? 'text-navy' : 'text-navy'}`} onClick={() => setIsOpen(!isOpen)}>
                     {isOpen ? <FaTimes /> : <FaBars />}
                 </button>
+                </div>
             </div>
 
             <div className={`md:hidden absolute top-full left-0 w-full bg-white border-b border-gray-100 shadow-lg transition-all duration-300 ease-in-out overflow-hidden ${isOpen ? 'max-h-screen py-4' : 'max-h-0 py-0'}`}>
@@ -122,9 +110,6 @@ const Navbar = () => {
                             <Link to="/dashboard" className="w-full py-2.5 text-center btn-secondary flex items-center justify-center gap-2">
                                 <FaUserCircle /> Dashboard
                             </Link>
-                            <button onClick={handleLogout} className="w-full py-2.5 text-center text-red-500 border border-red-100 rounded-xl hover:bg-red-50 transition-colors flex items-center justify-center gap-2 text-sm font-medium">
-                                <FaSignOutAlt /> Logout
-                            </button>
                         </div>
                     ) : (
                         <div className="w-full flex flex-col gap-3">

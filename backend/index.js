@@ -10,8 +10,7 @@ const { expireStaleBookings } = require('./services/availabilityService');
 const { createServer } = require('http');
 const { notFoundHandler, globalErrorHandler } = require('./middleware/errorMiddleware');
 
-dotenv.config();
-connectDB();
+dotenv.config({ path: path.join(__dirname, '.env') });
 
 // Surface index build problems instead of crashing when a deployment already
 // contains duplicate active bookings. Run scripts/ensureBookingIndexes.js once
@@ -38,6 +37,7 @@ app.use('/uploads', express.static(path.join(__dirname, 'uploads')));
 
 // Routes
 app.use('/api', require('./routes/authRoutes'));
+app.use('/api/notifications', require('./routes/notificationRoutes'));
 app.use('/api/halls', require('./routes/hallRoutes'));
 app.use('/api/bookings', require('./routes/bookingRoutes'));
 app.use('/api/packages', require('./routes/packageRoutes'));
@@ -64,11 +64,16 @@ const io = new Server(server, {
 require('./middleware/socketSession')(io, middleware);
 app.locals.disconnectSession = id => io.in('session:' + id).disconnectSockets(true);
 
+require('./services/notificationService').initialize(io);
 require('./controllers/socketController')(io);
 
 const PORT = process.env.PORT || 5000;
 
-// ✅ MUST listen with server, not app
-server.listen(PORT, () => {
-    console.log(`Server running on port ${PORT}`);
+connectDB().then(() => {
+    server.listen(PORT, () => {
+        console.log(`Server running on port ${PORT}`);
+    });
+}).catch(error => {
+    console.error('MongoDB startup failed. Check MONGO_URI and credentials.', error.code || error.name);
+    process.exit(1);
 });

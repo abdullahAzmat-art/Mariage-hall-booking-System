@@ -17,18 +17,18 @@ const chain = (rows) => ({
 const withStubs = async ({ hall, bookings = [] }, run) => {
   const originalHallFindById = Hall.findById;
   const originalBookingFind = Booking.find;
-  const originalUpdateMany = Booking.updateMany;
+  const originalUpdateMany = Booking.findOneAndUpdate;
 
   Hall.findById = async () => hall;
   Booking.find = () => chain(bookings);
-  Booking.updateMany = async () => ({ modifiedCount: 0 });
+  Booking.findOneAndUpdate = async () => null;
 
   try {
     return await run();
   } finally {
     Hall.findById = originalHallFindById;
     Booking.find = originalBookingFind;
-    Booking.updateMany = originalUpdateMany;
+    Booking.findOneAndUpdate = originalUpdateMany;
   }
 };
 

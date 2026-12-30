@@ -82,6 +82,7 @@ const applyForManager = async (req, res) => {
     const user = await User.findById(req.user.id);
 
     if (user) {
+      const submitted = user.managerApplication?.status !== 'pending';
       user.managerApplication = {
         status: 'pending',
         businessName,
@@ -90,6 +91,9 @@ const applyForManager = async (req, res) => {
         appliedAt: Date.now(),
       };
       const updatedUser = await user.save();
+      if (submitted) await require('../services/notificationService').notify(
+        user._id, req.user.id, 'application', user._id, 'Manager application', 'Your application is pending review.'
+      );
       res.json({
         _id: updatedUser._id,
         name: updatedUser.name,
@@ -134,11 +138,15 @@ const updateManagerApplicationStatus = async (req, res) => {
     const user = await User.findById(req.params.id);
 
     if (user) {
+      const changed = user.managerApplication.status !== status;
       user.managerApplication.status = status;
       if (status === 'approved') {
         user.role = 'manager';
       }
       const updatedUser = await user.save();
+      if (changed) await require('../services/notificationService').notify(
+        user._id, req.user.id, 'application', user._id, 'Manager application', `Your application was ${status}.`
+      );
       res.json({
         _id: updatedUser._id,
         name: updatedUser.name,

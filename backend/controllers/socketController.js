@@ -56,6 +56,9 @@ module.exports = function registerChat(io) {
                 });
 
                 saved = true;
+                void require('../services/notificationService').notify(
+                    toUserId, fromUserId, 'message', newMessage._id, 'New message', 'You received a new chat message.'
+                );
                 reply({ sent: true });
                 const messageData = {
                     fromUserId,
